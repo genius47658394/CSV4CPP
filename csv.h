@@ -88,7 +88,7 @@ namespace csv {
     class CSVTable {
     private:
         std::string M_name;
-        std::vector<std::string> M_headers;
+        std::vector<std::string> M_headers; // в будущем желательно все vector и string заменить на указатели, а то много занимают места
         CSVCol* M_cols = nullptr;
         size_t M_size = 0;
         size_t M_cap = 0;
