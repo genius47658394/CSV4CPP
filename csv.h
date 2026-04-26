@@ -1,5 +1,8 @@
 #pragma once
 
+// решить пробелму с инклудами, почему я не могу заинклудить <type_traits> и <string_view>
+// FIRST NO AI PROJECT
+
 #include <string>
 #include <iostream>
 #include <fstream>
