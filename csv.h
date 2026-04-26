@@ -155,7 +155,7 @@ namespace csv {
                 cols[i].push(values[i]);
         }
 
-        size_t last_slash = path.find_last_of('\\');
+        size_t last_slash = path.find_last_of('\\'); // блин, еще хз как с этим быть, в main.cpp у меня '/', придумаю крч
         std::string name;
 
         if (last_slash != std::string::npos) 
