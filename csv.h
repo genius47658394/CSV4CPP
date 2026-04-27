@@ -1,8 +1,8 @@
 #pragma once
 
-// решить пробелму с инклудами, почему я не могу заинклудить <type_traits> и <string_view>
 // FIRST NO AI PROJECT
 
+#include <filesystem>
 #include <string>
 #include <iostream>
 #include <fstream>
@@ -109,17 +109,28 @@ namespace csv {
         CSVTable(CSVCol* cols, size_t size, std::vector<std::string> headers, std::string  name) :
             M_name(std::move(name)), M_headers(std::move(headers)), M_cols(cols), M_size(size), M_cap(size) {}
 
-        CSVTable(const CSVTable&) = default;
+        CSVTable(const CSVTable&) = delete;
         CSVTable(CSVTable&&) = default;
 
-        CSVTable& operator=(const CSVTable&) = default;
+        CSVTable& operator=(const CSVTable&) = delete;
         CSVTable& operator=(CSVTable&&) = default;
 
         void push(const CSVCol& col) {
-            // logic like in column but with the table
+            if (M_cols == nullptr) {
+                M_cap = 2;
+                M_cols = new CSVCol[M_cap];
+            }
+            if (M_size + 1 >= M_cap) {
+                M_cap *= 2;
+                auto* new_cols = new CSVCol[M_cap];
+                std::copy_n(M_cols, M_size, new_cols);
+                delete[] M_cols;
+                M_cols = new_cols;
+            }
+            M_cols[M_size++] = col;
         }
 
-        void debug() {
+        void debug() const {
             std::cout << "Table name: "     << M_name << std::endl;
             std::cout << "Table size: "     << M_size << std::endl;
             std::cout << "Table capacity: " << M_cap  << std::endl;
@@ -139,8 +150,8 @@ namespace csv {
     };
 
     inline CSVTable from_file(const std::string& path, char delim) {
-        std::string line;
         std::ifstream in(path);
+        std::string line;
 
         if (!in.is_open())
             throw std::runtime_error("File is closed, can`t read csv from it\n");
@@ -162,13 +173,10 @@ namespace csv {
                 cols[i].push(values[i]);
         }
 
-        size_t last_slash = path.find_last_of('\\'); // блин, еще хз как с этим быть, в main.cpp у меня '/', придумаю крч
-        std::string name;
+        std::filesystem::path p = path;
 
-        if (last_slash != std::string::npos) 
-            name = path.substr(last_slash, path.size() - 4);
-        else
-            name = "Main";
+        std::string name = p.filename().string();
+        name.erase(name.end() - 4, name.end());
 
         CSVTable table = CSVTable(cols, headers.size(), headers, name);
 
