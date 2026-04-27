@@ -12,26 +12,27 @@
 #include <utility>
 #include <vector>
 
+inline bool contain(const std::string& str, char c) {
+    return str.find(c) != std::string::npos;
+}
+
 inline std::vector<std::string> split_line(const std::string& line, const char delim) {
     std::vector<std::string> out{};
+    std::stringstream ss(line);
+    std::string token;
+    std::string buff{};
 
-    auto it = line.begin();
-    auto last_delim = line.begin();
-
-    while (it != line.end()) {
-        if (*it == delim) {
-            if (last_delim == line.begin()) {
-                out.emplace_back(last_delim, it);
-                last_delim = it;
-                ++it;
-                continue;
-            }
-
-            out.emplace_back(last_delim + 1, it);
-            last_delim = it;
-            ++it;
+    while (std::getline(ss, token, delim)) {
+        if (contain(token, '\"')) {
+            buff += token;
+            continue;
         }
-        ++it;
+        if (!buff.empty() && contain(token, '\"')) {
+            buff += token;
+            out.push_back(buff);
+            continue;
+        }
+        out.push_back(token);
     }
 
     return out;
@@ -46,7 +47,8 @@ namespace csv {
         size_t M_cap = 0;
     public:
         CSVCol() = default;
-        CSVCol(std::string  name) : M_header(std::move(name)), M_rows(nullptr) {}
+
+        explicit CSVCol(std::string name) : M_header(std::move(name)) {}
 
         template<typename T>
         CSVCol(std::string  header, std::initializer_list<T> lst) : M_header(std::move(header)) {
@@ -74,11 +76,16 @@ namespace csv {
             M_rows[M_size++] = val;
         }
 
-        void debug() {
-            std::cout << "Header: " << M_header << std::endl;
+        void debug() const {
+            std::cout << "Column header: "             << M_header << std::endl;
+            std::cout << "Column header size: "        << M_size   << std::endl;
+            std::cout << "Column header capacity: "    << M_cap    << std::endl;
+            std::cout << std::endl;
 
             for (size_t i = 0; i < M_size; i++) 
                 std::cout << '[' << i << "] " << M_rows[i] << std::endl;
+
+            std::cout << std::endl;
         }
 
         ~CSVCol() {
@@ -97,9 +104,10 @@ namespace csv {
         size_t M_cap = 0;
     public:
         CSVTable() = default;
-        CSVTable(std::string name): M_name(std::move(name)) {}
+
+        explicit CSVTable(std::string name): M_name(std::move(name)) {}
         CSVTable(CSVCol* cols, size_t size, std::vector<std::string> headers, std::string  name) :
-            M_cols(cols), M_size(size), M_cap(size), M_headers(std::move(headers)), M_name(std::move(name)) {}
+            M_name(std::move(name)), M_headers(std::move(headers)), M_cols(cols), M_size(size), M_cap(size) {}
 
         CSVTable(const CSVTable&) = default;
         CSVTable(CSVTable&&) = default;
@@ -115,9 +123,12 @@ namespace csv {
             std::cout << "Table name: "     << M_name << std::endl;
             std::cout << "Table size: "     << M_size << std::endl;
             std::cout << "Table capacity: " << M_cap  << std::endl;
+            std::cout << std::endl;
 
             for (size_t i = 0; i < M_size; i++) 
                 M_cols[i].debug();
+
+            std::cout << std::endl;
         }
 
         ~CSVTable() {
@@ -141,18 +152,11 @@ namespace csv {
 
         auto* cols = new CSVCol[headers.size()];
 
-        for (size_t i = 0; i < headers.size(); i++) 
+        for (size_t i = 0; i < headers.size(); i++)
             cols[i] = CSVCol(headers[i]);
         
         while (std::getline(in, line)) {
             std::vector<std::string> values = split_line(line, delim);
-
-            /*
-                короче тут ошибка с тем, что в датасете у Engineer есть '"',
-                и надо как-то научить его парсить также с кавычками
-                мол, если кавычки, то забери фулл до закрытия кавычки и добавь это в колонку
-                примерно так должно быть
-            */
 
             for (size_t i = 0; i < values.size(); i++) 
                 cols[i].push(values[i]);
