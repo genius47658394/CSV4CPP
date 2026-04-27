@@ -23,12 +23,12 @@ inline std::vector<std::string> split_line(const std::string& line, const char d
     std::string buff{};
 
     while (std::getline(ss, token, delim)) {
-        if (!buff.empty() && contain(token, delim)) {
+        if (!buff.empty() && contain(token, '\"')) {
             buff += token;
             out.push_back(buff);
             continue;
         }
-        if (contain(token, delim)) {
+        if (contain(token, '\"')) {
             buff += token;
             continue;
         }
