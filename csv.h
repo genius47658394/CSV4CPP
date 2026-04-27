@@ -19,17 +19,17 @@ inline bool contain(const std::string& str, char c) {
 inline std::vector<std::string> split_line(const std::string& line, const char delim) {
     std::vector<std::string> out{};
     std::stringstream ss(line);
-    std::string token;
+    std::string token{};
     std::string buff{};
 
     while (std::getline(ss, token, delim)) {
-        if (contain(token, '\"')) {
-            buff += token;
-            continue;
-        }
-        if (!buff.empty() && contain(token, '\"')) {
+        if (!buff.empty() && contain(token, delim)) {
             buff += token;
             out.push_back(buff);
+            continue;
+        }
+        if (contain(token, delim)) {
+            buff += token;
             continue;
         }
         out.push_back(token);
