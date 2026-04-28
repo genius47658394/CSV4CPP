@@ -16,24 +16,38 @@ inline bool contain(const std::string& str, char c) {
     return str.find(c) != std::string::npos;
 }
 
-inline std::vector<std::string> split_line(const std::string& line, const char delim) {
-    std::vector<std::string> out{};
-    std::stringstream ss(line);
-    std::string token{};
+inline std::string vec_str_to_str(const std::vector<std::string>& vec, char delim) {
     std::string buff{};
 
-    while (std::getline(ss, token, delim)) {
-        if (!buff.empty() && contain(token, '\"')) {
-            buff += token;
-            out.push_back(buff);
-            continue;
+    for (const auto& x: vec)
+        buff += x + delim;
+
+    buff.erase(buff.end() - 1, buff.end());
+
+    return buff;
+}
+
+inline std::vector<std::string> split_line(const std::string& line, const char delim) {
+    std::vector<std::string> out{};
+    std::string token{};
+    bool in_quotes = false;
+
+    for (size_t i = 0; i < line.length(); i++) {
+        char c = line[i];
+
+        if (c == '"') {
+            in_quotes = !in_quotes;
+            token += c;
         }
-        if (contain(token, '\"')) {
-            buff += token;
-            continue;
+        else if (c == delim && !in_quotes) {
+            out.push_back(token);
+            token.clear();
         }
-        out.push_back(token);
+        else
+            token += c;
     }
+
+    out.push_back(token);
 
     return out;
 }
@@ -59,6 +73,13 @@ namespace csv {
             }
         }
 
+        std::string& operator[](size_t idx) const {
+            if (idx >= M_size)
+                throw std::runtime_error("Index is more than table size\n");
+
+            return M_rows[idx];
+        }
+
         void push(const std::string& val) {
             if (M_rows == nullptr) {
                 M_cap = 2;
@@ -76,6 +97,14 @@ namespace csv {
             M_rows[M_size++] = val;
         }
 
+        [[nodiscard]] size_t size() const {
+            return M_size;
+        }
+
+        [[nodiscard]] std::string get_header() const {
+            return M_header;
+        }
+
         void debug() const {
             std::cout << "Column header: "             << M_header << std::endl;
             std::cout << "Column header size: "        << M_size   << std::endl;
@@ -87,6 +116,42 @@ namespace csv {
 
             std::cout << std::endl;
         }
+
+        class CSVIter {
+        public:
+            using iterator_category = std::random_access_iterator_tag;
+            using value_type = std::string;
+            using difference_type = std::ptrdiff_t;
+            using pointer = std::string*;
+            using reference = std::string&;
+
+            CSVIter(pointer ptr) : M_ptr(ptr) {}
+
+            reference operator*() const { return *M_ptr; }
+            pointer operator->() { return M_ptr; }
+
+            CSVIter& operator++() { M_ptr++; return *this; }
+            CSVIter operator++(int) { CSVIter tmp = *this; ++(*this); return tmp; }
+
+            CSVIter& operator--() { M_ptr--; return *this; }
+            CSVIter operator--(int) { CSVIter tmp = *this; --(*this); return tmp; }
+
+            CSVIter operator+(int a) { return M_ptr + a; }
+            CSVIter operator-(int a) { return M_ptr - a; }
+
+            CSVIter& operator+=(int a) { M_ptr += a; return *this; }
+            CSVIter& operator-=(int a) { M_ptr -= a; return *this; }
+
+            CSVIter operator[](size_t idx) const { return &M_ptr[idx]; }
+
+            friend bool operator==(const CSVIter &a, const CSVIter &b) { return a.M_ptr == b.M_ptr; }
+            friend bool operator!=(const CSVIter &a, const CSVIter &b) { return a.M_ptr != b.M_ptr; }
+        private:
+            pointer M_ptr;
+        };
+
+        [[nodiscard]] CSVIter begin() const { return CSVIter{ M_rows }; }
+        [[nodiscard]] CSVIter end() const { return CSVIter{ M_rows + M_size }; }
 
         ~CSVCol() {
             delete[] M_rows;
@@ -115,11 +180,19 @@ namespace csv {
         CSVTable& operator=(const CSVTable&) = delete;
         CSVTable& operator=(CSVTable&&) = default;
 
+        CSVCol& operator[](size_t idx) const {
+            if (idx >= M_size)
+                throw std::runtime_error("Index is more than table size\n");
+
+            return M_cols[idx];
+        }
+
         void push(const CSVCol& col) {
             if (M_cols == nullptr) {
                 M_cap = 2;
                 M_cols = new CSVCol[M_cap];
             }
+
             if (M_size + 1 >= M_cap) {
                 M_cap *= 2;
                 auto* new_cols = new CSVCol[M_cap];
@@ -127,7 +200,28 @@ namespace csv {
                 delete[] M_cols;
                 M_cols = new_cols;
             }
+
             M_cols[M_size++] = col;
+        }
+
+        [[nodiscard]] size_t size() const {
+            return M_size;
+        }
+
+        [[nodiscard]] std::vector<std::string> get_headers() const {
+            return M_headers;
+        }
+
+        [[nodiscard]] std::vector<std::string> get_row(size_t idx) const {
+            if (idx > this->operator[](0).size())
+                throw std::runtime_error("Error in get row, index out of range");
+
+            std::vector<std::string> out;
+
+            for (size_t i = 0; i < M_size; i++)
+                out.push_back(this->operator[](i)[idx]);
+
+            return out;
         }
 
         void debug() const {
@@ -141,6 +235,42 @@ namespace csv {
 
             std::cout << std::endl;
         }
+
+        class CSVIterT {
+        public:
+            using iterator_category = std::random_access_iterator_tag;
+            using value_type = CSVCol;
+            using difference_type = std::ptrdiff_t;
+            using pointer = CSVCol*;
+            using reference = CSVCol&;
+
+            CSVIterT(pointer ptr) : M_ptr(ptr) {}
+
+            reference operator*() const { return *M_ptr; }
+            pointer operator->() { return M_ptr; }
+
+            CSVIterT& operator++() { M_ptr++; return *this; }
+            CSVIterT operator++(int) { CSVIterT tmp = *this; ++(*this); return tmp; }
+
+            CSVIterT& operator--() { M_ptr--; return *this; }
+            CSVIterT operator--(int) { CSVIterT tmp = *this; --(*this); return tmp; }
+
+            CSVIterT operator+(int a) { return M_ptr + a; }
+            CSVIterT operator-(int a) { return M_ptr - a; }
+
+            CSVIterT& operator+=(int a) { M_ptr += a; return *this; }
+            CSVIterT& operator-=(int a) { M_ptr -= a; return *this; }
+
+            CSVIterT operator[](size_t idx) const { return &M_ptr[idx]; }
+
+            friend bool operator==(const CSVIterT &a, const CSVIterT &b) { return a.M_ptr == b.M_ptr; }
+            friend bool operator!=(const CSVIterT &a, const CSVIterT &b) { return a.M_ptr != b.M_ptr; }
+        private:
+            pointer M_ptr;
+        };
+
+        [[nodiscard]] CSVIterT begin() const { return CSVIterT{ M_cols }; }
+        [[nodiscard]] CSVIterT end() const { return CSVIterT{ M_cols + M_size }; }
 
         ~CSVTable() {
             delete[] M_cols;
@@ -185,11 +315,33 @@ namespace csv {
         return table;
     }
 
-    void to_file(const CSVCol& col, const std::string& path) {
-        // TODO: implement function to convert data in csv col in file .csv
+    inline void to_file(const CSVCol& col, const std::string& path) {
+        std::ofstream csv_file(path);
+
+        if (!csv_file.is_open())
+            throw std::runtime_error("Can`t open file\n");
+
+        csv_file << col.get_header() << std::endl;
+
+        for (const std::string& raw: col)
+            csv_file << raw << std::endl;
+
+        csv_file.close();
     }
 
-    void to_file(const CSVTable& table, const std::string& path) {
-        // TODO: implement function to convert data in csv table in file .csv
+    inline void to_file(const CSVTable& table, const std::string& path, char delim) {
+        std::ofstream csv_file(path);
+
+        if (!csv_file.is_open())
+            throw std::runtime_error("Can`t open file\n");
+
+        csv_file << vec_str_to_str(table.get_headers(), delim) << std::endl;
+
+        size_t col_size = table[0].size();
+
+        for (size_t i = 0; i < col_size; i++)
+            csv_file << vec_str_to_str(table.get_row(i), delim) << std::endl;
+
+        csv_file.close();
     }
 }
