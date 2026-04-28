@@ -51,18 +51,45 @@ inline std::vector<std::string> split_line(const std::string& line, const char d
 
 namespace csv {
     class CSVCol {
-    private:
         std::string M_header{};
-        std::string* M_rows = nullptr;  
+        std::unique_ptr<std::string[]> M_rows = nullptr;
         size_t M_size = 0;
         size_t M_cap = 0;
     public:
         CSVCol() = default;
 
+        CSVCol(const CSVCol& other) : M_header(other.M_header), M_size(other.M_size), M_cap(other.M_cap) {
+            if (other.M_rows) {
+                M_rows = std::make_unique<std::string[]>(M_cap);
+
+                for (size_t i = 0; i < M_size; i++)
+                    M_rows[i] = other.M_rows[i];
+            }
+        }
+
+        CSVCol(CSVCol&& other) noexcept = default;
+
+        CSVCol& operator=(const CSVCol& other) {
+            if (this != &other) {
+                M_header = other.M_header;
+                M_size = other.M_size;
+                M_cap = other.M_cap;
+
+                if (other.M_rows) {
+                    M_rows = std::make_unique<std::string[]>(M_cap);
+                    std::copy_n(M_rows.get(), other.M_size, other.M_rows.get());
+                } else
+                    M_rows.reset();
+            }
+            return *this;
+        }
+
+        CSVCol& operator=(CSVCol&& other) noexcept = default;
+
         explicit CSVCol(std::string name) : M_header(std::move(name)) {}
 
         template<typename T>
-        CSVCol(std::string  header, std::initializer_list<T> lst) : M_header(std::move(header)) {
+        CSVCol(std::string header, std::initializer_list<T> lst) : M_header(std::move(header)) {
             for (const T& x: lst) {
                 std::ostringstream oss;
                 oss << x;
@@ -80,15 +107,15 @@ namespace csv {
         void push(const std::string& val) {
             if (M_rows == nullptr) {
                 M_cap = 2;
-                M_rows = new std::string[M_cap];
+                M_rows = std::make_unique<std::string[]>(M_cap);
             }
 
             if (M_size + 1 >= M_cap) {
                 M_cap *= 2;
-                auto* new_rows = new std::string[M_cap];
-                std::copy_n(M_rows, M_size, new_rows);
-                delete[] M_rows;
-                M_rows = new_rows;
+                auto new_rows = std::make_unique<std::string[]>(M_cap);
+                std::copy_n(M_rows.get(), M_size, new_rows.get());
+                M_rows.reset();
+                M_rows = std::move(new_rows);
             }
 
             M_rows[M_size++] = val;
@@ -125,7 +152,7 @@ namespace csv {
             CSVIter(pointer ptr) : M_ptr(ptr) {}
 
             reference operator*() const { return *M_ptr; }
-            pointer operator->() { return M_ptr; }
+            pointer operator->() const { return M_ptr; }
 
             CSVIter& operator++() { M_ptr++; return *this; }
             CSVIter operator++(int) { CSVIter tmp = *this; ++(*this); return tmp; }
@@ -133,8 +160,8 @@ namespace csv {
             CSVIter& operator--() { M_ptr--; return *this; }
             CSVIter operator--(int) { CSVIter tmp = *this; --(*this); return tmp; }
 
-            CSVIter operator+(int a) { return M_ptr + a; }
-            CSVIter operator-(int a) { return M_ptr - a; }
+            CSVIter operator+(int a) const { return M_ptr + a; }
+            CSVIter operator-(int a) const { return M_ptr - a; }
 
             CSVIter& operator+=(int a) { M_ptr += a; return *this; }
             CSVIter& operator-=(int a) { M_ptr -= a; return *this; }
@@ -147,29 +174,32 @@ namespace csv {
             pointer M_ptr;
         };
 
-        [[nodiscard]] CSVIter begin() const { return CSVIter{ M_rows }; }
-        [[nodiscard]] CSVIter end() const { return CSVIter{ M_rows + M_size }; }
+        [[nodiscard]] CSVIter begin() const { return CSVIter{ M_rows.get() }; }
+        [[nodiscard]] CSVIter end() const { return CSVIter{ M_rows.get() + M_size }; }
 
         ~CSVCol() {
-            delete[] M_rows;
+            M_rows.reset();
             M_cap = 0;
             M_size = 0;
         }
     };
 
     class CSVTable {
-    private:
         std::string M_name;
         std::vector<std::string> M_headers; // в будущем желательно все vector и string заменить на указатели, а то много занимают места
-        CSVCol* M_cols = nullptr; // заменить на std::unique_ptr<CSVCol[]> 
+        std::unique_ptr<CSVCol[]> M_cols = nullptr;
         size_t M_size = 0;
         size_t M_cap = 0;
     public:
         CSVTable() = default;
 
         explicit CSVTable(std::string name): M_name(std::move(name)) {}
-        CSVTable(CSVCol* cols, size_t size, std::vector<std::string> headers, std::string  name) :
-            M_name(std::move(name)), M_headers(std::move(headers)), M_cols(cols), M_size(size), M_cap(size) {}
+        CSVTable(std::unique_ptr<CSVCol[]> cols, size_t size, std::vector<std::string> headers, std::string name) :
+            M_name(std::move(name)),
+            M_headers(std::move(headers)),
+            M_cols(std::move(cols)),
+            M_size(size),
+            M_cap(size) {}
 
         CSVTable(const CSVTable&) = delete;
         CSVTable(CSVTable&&) = default;
@@ -187,15 +217,15 @@ namespace csv {
         void push(const CSVCol& col) {
             if (M_cols == nullptr) {
                 M_cap = 2;
-                M_cols = new CSVCol[M_cap];
+                M_cols = std::make_unique<CSVCol[]>(M_cap);
             }
 
             if (M_size + 1 >= M_cap) {
                 M_cap *= 2;
-                auto* new_cols = new CSVCol[M_cap];
-                std::copy_n(M_cols, M_size, new_cols);
-                delete[] M_cols;
-                M_cols = new_cols;
+                auto new_cols = std::make_unique<CSVCol[]>(M_cap);
+                std::copy_n(M_cols.get(), M_size, new_cols.get());
+                M_cols.reset();
+                M_cols = std::move(new_cols);
             }
 
             M_cols[M_size++] = col;
@@ -244,7 +274,7 @@ namespace csv {
             CSVIterT(pointer ptr) : M_ptr(ptr) {}
 
             reference operator*() const { return *M_ptr; }
-            pointer operator->() { return M_ptr; }
+            pointer operator->() const { return M_ptr; }
 
             CSVIterT& operator++() { M_ptr++; return *this; }
             CSVIterT operator++(int) { CSVIterT tmp = *this; ++(*this); return tmp; }
@@ -252,8 +282,8 @@ namespace csv {
             CSVIterT& operator--() { M_ptr--; return *this; }
             CSVIterT operator--(int) { CSVIterT tmp = *this; --(*this); return tmp; }
 
-            CSVIterT operator+(int a) { return M_ptr + a; }
-            CSVIterT operator-(int a) { return M_ptr - a; }
+            CSVIterT operator+(int a) const { return M_ptr + a; }
+            CSVIterT operator-(int a) const { return M_ptr - a; }
 
             CSVIterT& operator+=(int a) { M_ptr += a; return *this; }
             CSVIterT& operator-=(int a) { M_ptr -= a; return *this; }
@@ -266,11 +296,11 @@ namespace csv {
             pointer M_ptr;
         };
 
-        [[nodiscard]] CSVIterT begin() const { return CSVIterT{ M_cols }; }
-        [[nodiscard]] CSVIterT end() const { return CSVIterT{ M_cols + M_size }; }
+        [[nodiscard]] CSVIterT begin() const { return CSVIterT{ M_cols.get() }; }
+        [[nodiscard]] CSVIterT end() const { return CSVIterT{ M_cols.get() + M_size }; }
 
         ~CSVTable() {
-            delete[] M_cols;
+            M_cols.reset();
             M_size = 0;
             M_cap = 0;
         }
@@ -283,33 +313,31 @@ namespace csv {
         if (!in.is_open())
             throw std::runtime_error("File is closed, can`t read csv from it\n");
 
-        if (!std::getline(in, line)) 
+        if (!std::getline(in, line))
             throw std::runtime_error("Csv file is empty\n");
-        
-        std::vector<std::string> headers = split_line(line, delim);    
 
-        auto* cols = new CSVCol[headers.size()];
+        std::vector<std::string> headers = split_line(line, delim);
+        size_t table_size = headers.size();
 
-        for (size_t i = 0; i < headers.size(); i++)
+        auto cols = std::make_unique<CSVCol[]>(table_size);
+
+        for (size_t i = 0; i < table_size; i++)
             cols[i] = CSVCol(headers[i]);
-        
+
         while (std::getline(in, line)) {
             std::vector<std::string> values = split_line(line, delim);
 
-            for (size_t i = 0; i < values.size(); i++) 
+            for (size_t i = 0; i < values.size() && i < table_size; i++)
                 cols[i].push(values[i]);
         }
 
         std::filesystem::path p = path;
-
         std::string name = p.filename().string();
-        name.erase(name.end() - 4, name.end());
 
-        CSVTable table = CSVTable(cols, headers.size(), headers, name);
+        if (name.size() >= 4)
+            name.erase(name.end() - 4, name.end());
 
-        in.close();
-
-        return table;
+        return CSVTable{std::move(cols), table_size, headers, name};
     }
 
     inline void to_file(const CSVCol& col, const std::string& path) {
