@@ -11,10 +11,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
-
-inline bool contain(const std::string& str, char c) {
-    return str.find(c) != std::string::npos;
-}
+#include <memory>
 
 inline std::string vec_str_to_str(const std::vector<std::string>& vec, char delim) {
     std::string buff{};
@@ -164,7 +161,7 @@ namespace csv {
     private:
         std::string M_name;
         std::vector<std::string> M_headers; // в будущем желательно все vector и string заменить на указатели, а то много занимают места
-        CSVCol* M_cols = nullptr;
+        CSVCol* M_cols = nullptr; // заменить на std::unique_ptr<CSVCol[]> 
         size_t M_size = 0;
         size_t M_cap = 0;
     public:
