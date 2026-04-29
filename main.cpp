@@ -11,9 +11,6 @@ void print_vec(const std::vector<std::string>& vec) {
 }
 
 int main() {
-    csv::CSVTable table = csv::from_file("customers-100000.csv", ',');
-    table.debug();
-    csv::to_file(table, "new_customers.csv", ',');
-
-    table[0].debug();
+    csv::CSVTable table = csv::from_file("people-100.csv", ',');
+    table["Index"].debug();
 }

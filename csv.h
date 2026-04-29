@@ -52,7 +52,10 @@ inline std::vector<std::string> split_line(const std::string& line, const char d
 namespace csv {
     class CSVCol {
         std::string M_header{};
-        std::unique_ptr<std::string[]> M_rows = nullptr;
+        std::unique_ptr<std::string[]> M_rows = nullptr; // мб заменить на shared_ptr, чтобы при копировании,
+                                                         // передавалсь эта ссылка, и при уничтожении объекта,
+                                                         // там срабатывал счетчик ссылок,
+                                                         // и нормально удалялся объект
         size_t M_size = 0;
         size_t M_cap = 0;
     public:
@@ -62,8 +65,7 @@ namespace csv {
             if (other.M_rows) {
                 M_rows = std::make_unique<std::string[]>(M_cap);
 
-                for (size_t i = 0; i < M_size; i++)
-                    M_rows[i] = other.M_rows[i];
+                std::copy_n(M_rows.get(), other.M_size, other.M_rows.get());
             }
         }
 
@@ -212,6 +214,19 @@ namespace csv {
                 throw std::runtime_error("Index is more than table size\n");
 
             return M_cols[idx];
+        }
+
+        CSVCol& operator[](const std::string& header) {
+            for (size_t i = 0; i < M_size; i++)
+                if (header == M_headers[i])
+                    return M_cols[i];
+
+            throw std::runtime_error("Column isn`t exist by header: " + header);
+
+            /*
+             * in future add creation of CSVCol by header
+             * rn only throwing exception
+             */
         }
 
         void push(const CSVCol& col) {
