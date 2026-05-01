@@ -1,7 +1,5 @@
 #pragma once
 
-// FIRST NO AI PROJECT
-
 #include <filesystem>
 #include <fstream>
 
