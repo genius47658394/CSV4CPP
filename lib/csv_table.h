@@ -13,7 +13,9 @@
 namespace csv {
     class CSVTable {
         std::string M_name;
-        std::vector<std::string> M_headers; // в будущем желательно все vector и string заменить на указатели, а то много занимают места
+        std::vector<std::string> M_headers; // в будущем желательно все vector и string заменить на указатели,
+                                            // а то много занимают места
+
         std::unique_ptr<CSVCol[]> M_cols = nullptr;
         size_t M_size = 0;
         size_t M_cap = 0;

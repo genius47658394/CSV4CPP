@@ -3,6 +3,8 @@ project(csv_project)
 
 set(CMAKE_CXX_STANDARD 20)
 
-add_executable(csv_project
-        csv.h
-        main.cpp)
+add_subdirectory(lib)
+
+add_executable(csv_project main.cpp)
+
+target_link_libraries(csv_project PRIVATE csv_lib)

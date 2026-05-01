@@ -13,5 +13,5 @@ void print_vec(const std::vector<std::string>& vec) {
 int main() {
     csv::CSVTable table = csv::from_file("people-100.csv", ',');
     table["Index"].debug();
-    auto _ = table.get_row(1000);
+    // auto _ = table.get_row(1000); check exception
 }
