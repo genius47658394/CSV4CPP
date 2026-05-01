@@ -1,0 +1,8 @@
+//
+// Created by kucer on 01.05.2026.
+//
+
+#ifndef CSV_PROJECT_CSV_EXCEPTION_H
+#define CSV_PROJECT_CSV_EXCEPTION_H
+
+#endif //CSV_PROJECT_CSV_EXCEPTION_H
