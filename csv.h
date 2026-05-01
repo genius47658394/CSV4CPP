@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include <memory>
+#include <format>
 
 inline std::string vec_str_to_str(const std::vector<std::string>& vec, char delim) {
     std::string buff{};
@@ -50,6 +51,17 @@ inline std::vector<std::string> split_line(const std::string& line, const char d
 }
 
 namespace csv {
+    class CSVException : public std::runtime_error {
+    public:
+        explicit CSVException(const std::string& message)
+            : std::runtime_error(message) {}
+
+        template<typename... Args>
+        static CSVException format(std::format_string<Args...> fmt, Args&&... args) {
+            return CSVException(std::format(fmt, std::forward<Args>(args)...));
+        }
+    };
+
     class CSVCol {
         std::string M_header{};
         std::unique_ptr<std::string[]> M_rows = nullptr; // мб заменить на shared_ptr, чтобы при копировании,
@@ -101,7 +113,7 @@ namespace csv {
 
         std::string& operator[](size_t idx) const {
             if (idx >= M_size)
-                throw std::runtime_error("Index is more than table size\n");
+                throw CSVException::format("Index '{}' is more than column size\n", idx);
 
             return M_rows[idx];
         }
@@ -211,7 +223,7 @@ namespace csv {
 
         CSVCol& operator[](size_t idx) const {
             if (idx >= M_size)
-                throw std::runtime_error("Index is more than table size\n");
+                throw CSVException::format("Index '{}' is more than table size\n", idx);
 
             return M_cols[idx];
         }
@@ -221,7 +233,7 @@ namespace csv {
                 if (header == M_headers[i])
                     return M_cols[i];
 
-            throw std::runtime_error("Column isn`t exist by header: " + header);
+            throw CSVException::format("Column isn`t exist by header '{}'\n", header);
 
             /*
              * in future add creation of CSVCol by header
@@ -256,7 +268,7 @@ namespace csv {
 
         [[nodiscard]] std::vector<std::string> get_row(size_t idx) const {
             if (idx > this->operator[](0).size())
-                throw std::runtime_error("Error in get row, index out of range");
+                throw CSVException::format("Error in function get_row, index '{}' is more than col size\n", idx);
 
             std::vector<std::string> out;
 
@@ -326,10 +338,10 @@ namespace csv {
         std::string line;
 
         if (!in.is_open())
-            throw std::runtime_error("File is closed, can`t read csv from it\n");
+            throw CSVException::format("File is closed, can`t read csv from {}\n", path);
 
         if (!std::getline(in, line))
-            throw std::runtime_error("Csv file is empty\n");
+            throw CSVException::format("Csv file is empty by path {}\n", path);
 
         std::vector<std::string> headers = split_line(line, delim);
         size_t table_size = headers.size();
@@ -359,7 +371,7 @@ namespace csv {
         std::ofstream csv_file(path);
 
         if (!csv_file.is_open())
-            throw std::runtime_error("Can`t open file\n");
+            throw CSVException::format("Can`t open file {}\n", path);
 
         csv_file << col.get_header() << std::endl;
 
@@ -373,7 +385,7 @@ namespace csv {
         std::ofstream csv_file(path);
 
         if (!csv_file.is_open())
-            throw std::runtime_error("Can`t open file\n");
+            throw CSVException::format("Can`t open file {}\n", path);
 
         csv_file << vec_str_to_str(table.get_headers(), delim) << std::endl;
 
